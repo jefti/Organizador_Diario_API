@@ -9,6 +9,7 @@ import { env } from './config/env.js';
 import { requestLogRepository } from './repositories/request-log.repository.js';
 import { authRoutes } from './routes/auth.routes.js';
 import { taskRoutes } from './routes/task.routes.js';
+import { profileRoutes } from './routes/profile.routes.js';
 import { validateCsrf } from './middlewares/csrf.middleware.js';
 import { SESSION_COOKIE } from './config/constants.js';
 import './types.js';
@@ -39,6 +40,7 @@ export async function buildApp() {
   app.get('/health', async () => ({ ok: true }));
   await app.register(authRoutes);
   await app.register(taskRoutes);
+  await app.register(profileRoutes);
   app.setErrorHandler((error, request, reply) => {
     const statusCode = error instanceof Error && 'statusCode' in error ? Number((error as Error & { statusCode?: number }).statusCode) : 500;
     reply.code(statusCode).send({ error: statusCode < 500 && error instanceof Error ? error.message : 'Erro interno' });

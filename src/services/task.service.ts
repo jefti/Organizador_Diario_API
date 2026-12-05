@@ -1,4 +1,5 @@
 import { taskRepository } from '../repositories/task.repository.js';
+import { EXPERIENCE_REWARDS, ExperienceDifficulty } from '../utils/experience.js';
 
 const normalizeWeekdays = (weekdays: number[]) => [...new Set(weekdays)].sort();
 const toDate = (value: string) => new Date(`${value}T00:00:00.000Z`);
@@ -6,10 +7,16 @@ const toDate = (value: string) => new Date(`${value}T00:00:00.000Z`);
 export const taskService = {
   async list(userId: string) { return (await taskRepository.listByUser(userId)).map(task => ({ ...task, weekdays: task.weekdays.map(item => item.weekday) })); },
   create(userId: string, data: { title: string; description?: string | null; weekdays: number[]; timesPerDay: number; sortOrder?: number }) {
-    return taskRepository.create(userId, { ...data, weekdays: normalizeWeekdays(data.weekdays) });
+    const difficulty = (data as typeof data & { experienceDifficulty?: ExperienceDifficulty }).experienceDifficulty ?? 'LOW';
+    return taskRepository.create(userId, { ...data, weekdays: normalizeWeekdays(data.weekdays), experienceDifficulty: difficulty, ...EXPERIENCE_REWARDS[difficulty] });
   },
   async update(id: string, userId: string, data: Record<string, any>) {
     if (data.weekdays) data.weekdays = normalizeWeekdays(data.weekdays);
+    if (data.experienceDifficulty) {
+      const reward = EXPERIENCE_REWARDS[data.experienceDifficulty as ExperienceDifficulty];
+      data.experienceReward = reward.experience;
+      data.coinReward = reward.coins;
+    }
     const result = await taskRepository.update(id, userId, data);
     if (!result) return null;
     const task = await taskRepository.findByUser(id, userId);
@@ -23,12 +30,7 @@ export const taskService = {
   },
   async toggle(userId: string, taskId: string, value: string, occurrence: number) {
     const date = toDate(value);
-    const task = await taskRepository.findByUser(taskId, userId);
-    if (!task || !task.active) return null;
-    const existing = await taskRepository.findCompletion(task.id, date, occurrence);
-    if (existing) await taskRepository.removeCompletion(existing.id);
-    else await taskRepository.complete(task.id, date, occurrence);
-    return { completed: !existing };
+    return taskRepository.toggleWithProgress(userId, taskId, date, occurrence);
   },
   async stats(userId: string) { const completions = await taskRepository.stats(userId); return Object.entries(completions.reduce<Record<string, number>>((counts, item) => ({ ...counts, [item.taskId]: (counts[item.taskId] ?? 0) + 1 }), {})).map(([taskId, count]) => ({ taskId, count })); }
 };
