@@ -16,7 +16,7 @@ import './types.js';
 export async function buildApp() {
   const app = Fastify({ logger: false, bodyLimit: 32 * 1024 });
   await app.register(cookie);
-  await app.register(cors, { origin: env.frontendUrl, credentials: true, allowedHeaders: ['Content-Type', 'Authorization', 'X-CSRF-Token'] });
+  await app.register(cors, { origin: env.frontendUrl, credentials: true, methods: ['GET', 'HEAD', 'POST', 'PATCH', 'DELETE', 'OPTIONS'], allowedHeaders: ['Content-Type', 'Authorization', 'X-CSRF-Token'] });
   await app.register(helmet);
   await app.register(jwt, { secret: env.jwtSecret, cookie: { cookieName: 'organizador_session', signed: false } });
   await app.register(rateLimit, { max: 120, timeWindow: '1 minute' });
