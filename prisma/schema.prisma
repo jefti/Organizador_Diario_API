@@ -1,0 +1,75 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String           @id @default(cuid())
+  email        String           @unique
+  passwordHash String
+  active       Boolean          @default(true)
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+  tasks        Task[]
+  requestLogs  RequestLog[]
+}
+
+model Task {
+  id           String           @id @default(cuid())
+  userId       String
+  title        String
+  description  String?
+  weekdays     TaskWeekday[]
+  timesPerDay  Int              @default(1)
+  sortOrder    Int              @default(0)
+  active       Boolean          @default(true)
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+  user         User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  completions  TaskCompletion[]
+
+  @@index([userId, active])
+}
+
+model TaskWeekday {
+  id       String @id @default(cuid())
+  taskId   String
+  weekday  Int
+  task     Task   @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  @@unique([taskId, weekday])
+  @@index([weekday])
+}
+
+model TaskCompletion {
+  id          String   @id @default(cuid())
+  taskId      String
+  date        DateTime @db.Date
+  occurrence  Int
+  completedAt DateTime @default(now())
+  task        Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  @@unique([taskId, date, occurrence])
+  @@index([taskId, date])
+}
+
+model RequestLog {
+  id            String   @id @default(cuid())
+  userId        String?
+  method        String
+  path          String
+  statusCode    Int
+  ip            String?
+  userAgent     String?
+  requestId     String?
+  durationMs    Int
+  createdAt     DateTime @default(now())
+  user          User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+  @@index([userId, createdAt])
+}
