@@ -15,7 +15,7 @@ export const authController = {
     const cookieOptions = { secure: env.isProduction, sameSite: env.isProduction ? 'none' as const : 'lax' as const, path: '/', ...(env.cookieDomain ? { domain: env.cookieDomain } : {}) };
     reply.setCookie(SESSION_COOKIE, token, { ...cookieOptions, httpOnly: true });
     reply.setCookie(CSRF_COOKIE, result.csrfToken, { ...cookieOptions, httpOnly: false });
-    return result.user;
+    return { user: result.user, accessToken: token };
   },
   logout(_request: FastifyRequest, reply: FastifyReply) {
     const cookieOptions = { path: '/', ...(env.cookieDomain ? { domain: env.cookieDomain } : {}) };

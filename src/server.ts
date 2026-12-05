@@ -10,18 +10,24 @@ import { requestLogRepository } from './repositories/request-log.repository.js';
 import { authRoutes } from './routes/auth.routes.js';
 import { taskRoutes } from './routes/task.routes.js';
 import { validateCsrf } from './middlewares/csrf.middleware.js';
+import { SESSION_COOKIE } from './config/constants.js';
 import './types.js';
 
 export async function buildApp() {
   const app = Fastify({ logger: false, bodyLimit: 32 * 1024 });
   await app.register(cookie);
-  await app.register(cors, { origin: env.frontendUrl, credentials: true });
+  await app.register(cors, { origin: env.frontendUrl, credentials: true, allowedHeaders: ['Content-Type', 'Authorization', 'X-CSRF-Token'] });
   await app.register(helmet);
   await app.register(jwt, { secret: env.jwtSecret, cookie: { cookieName: 'organizador_session', signed: false } });
   await app.register(rateLimit, { max: 120, timeWindow: '1 minute' });
 
   app.addHook('onRequest', async (request) => {
-    try { await request.jwtVerify(); request.userId = (request.user as { sub: string }).sub; } catch { /* Rotas privadas validam a ausência de usuário. */ }
+    try {
+      const cookieToken = request.cookies[SESSION_COOKIE];
+      const authorizationToken = request.headers.authorization?.replace(/^Bearer\s+/i, '');
+      const token = cookieToken ?? authorizationToken;
+      if (token) request.userId = (await app.jwt.verify<{ sub: string }>(token)).sub;
+    } catch { /* Rotas privadas validam a ausência de usuário. */ }
     validateCsrf(request);
     (request as typeof request & { startedAt: number }).startedAt = Date.now();
   });
